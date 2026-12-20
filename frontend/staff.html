@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff - Billing Desk</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 900px; margin: 0 auto; padding: 16px; }
+        input, select, button { padding: 8px; margin: 4px 0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; }
+        .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+        .inactive { color: #999; }
+    </style>
+</head>
+<body>
+    <button onclick="goBack()">&larr; Back</button>
+    <h1>Staff</h1>
+
+    <h2>Add staff member</h2>
+    <form id="staffForm">
+        <div class="row">
+            <input id="name" placeholder="Full name" required>
+            <input id="username" placeholder="Username (used to log in)" required>
+            <input id="email" type="email" placeholder="Email" required>
+            <input id="phone" placeholder="Phone" required>
+            <input id="password" type="password" placeholder="Password (min 8 chars)" minlength="8" required>
+            <select id="shopId" required></select>
+        </div>
+        <button type="submit">Add staff</button>
+    </form>
+    <p id="message"></p>
+
+    <h2>All staff</h2>
+    <table>
+        <thead>
+            <tr><th>Name</th><th>Username</th><th>Shop</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="staffList"></tbody>
+    </table>
+
+    <script src="config.js"></script>
+    <script src="staff.js"></script>
+</body>
+</html>

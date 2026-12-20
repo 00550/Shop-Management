@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: billingdesk-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false        # paste your Atlas connection string in the Render dashboard
+      - key: ALLOWED_ORIGINS
+        sync: false        # your frontend URL, e.g. https://billingdesk.netlify.app

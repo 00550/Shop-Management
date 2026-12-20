@@ -1,0 +1,436 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Create Bill - Billing Desk</title>
+
+    <link rel="stylesheet" href="billing.css">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+
+<body>
+
+    <header class="page-header">
+
+        <div>
+            <h1 id="shopName">Loading Shop...</h1>
+            <p id="shopDetails">Loading shop details...</p>
+        </div>
+
+        <button class="back-btn" onclick="goBack()">
+            ← Shop Dashboard
+        </button>
+
+    </header>
+
+    <main class="billing-container">
+
+        <!-- BILL INFORMATION -->
+
+        <section class="card">
+
+            <div class="section-title">
+                <h2>New Bill</h2>
+            </div>
+
+            <div class="form-grid">
+
+                <div class="form-group">
+
+                    <input
+                        type="datetime-local"
+                        id="billDateTime"
+                        required
+                    >
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="customerName">
+                        Customer Name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="customerName"
+                        placeholder="Walk-in Customer"
+                    >
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="customerPhone">
+                        Customer Phone
+                    </label>
+
+                    <input
+                        type="tel"
+                        id="customerPhone"
+                        placeholder="Enter phone number"
+                    >
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ITEMS -->
+
+        <section class="card">
+
+            <div class="section-title">
+
+                <div>
+                    <h2>Bill Items</h2>
+                    <p>Add products to this bill</p>
+                </div>
+
+                <button
+                    type="button"
+                    class="add-btn"
+                    onclick="addItem()"
+                >
+                    + Add Item
+                </button>
+
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th width="100">Qty</th>
+                            <th width="150">Price</th>
+                            <th width="150">Amount</th>
+                            <th width="70"></th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="itemsBody">
+                        <!-- Products are added dynamically by billing.js -->
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- TAX + PAYMENT -->
+
+        <div class="bottom-grid">
+
+            <section class="card">
+
+                <h2>Tax & Discount</h2>
+
+                <div class="form-group">
+
+                    <label for="discount">Discount</label>
+
+                    <div class="input-suffix">
+
+                        <input
+                            type="number"
+                            id="discount"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            value="0"
+                        >
+
+                        <span>%</span>
+
+                    </div>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="gstType">GST Type</label>
+
+                    <select id="gstType">
+
+                        <option value="local">
+                            Local GST — CGST + SGST
+                        </option>
+
+                        <option value="interstate">
+                            Interstate GST — IGST
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="gstRate">GST Rate</label>
+
+                    <div class="input-suffix">
+
+                        <input
+                            type="number"
+                            id="gstRate"
+                            min="0"
+                            step="0.01"
+                            value="18"
+                        >
+
+                        <span>%</span>
+
+                    </div>
+
+                </div>
+
+                <div class="tax-summary">
+
+                    <div>
+                        <span>Discount Amount</span>
+                        <strong id="discountAmount">₹0.00</strong>
+                    </div>
+
+                    <div>
+                        <span>Taxable Amount</span>
+                        <strong id="taxableAmount">₹0.00</strong>
+                    </div>
+
+                    <div id="cgstRow">
+                        <span>
+                            CGST
+                            <small id="cgstRateLabel">9%</small>
+                        </span>
+                        <strong id="cgstAmount">₹0.00</strong>
+                    </div>
+
+                    <div id="sgstRow">
+                        <span>
+                            SGST
+                            <small id="sgstRateLabel">9%</small>
+                        </span>
+                        <strong id="sgstAmount">₹0.00</strong>
+                    </div>
+
+                    <div id="igstRow" class="hidden">
+                        <span>
+                            IGST
+                            <small id="igstRateLabel">18%</small>
+                        </span>
+                        <strong id="igstAmount">₹0.00</strong>
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- PAYMENT -->
+
+            <section class="card">
+
+                <h2>Payment</h2>
+
+                <div class="form-group">
+
+                    <label for="paymentMethod">
+                        Payment Method
+                    </label>
+
+                    <select id="paymentMethod">
+
+                        <option value="cash">Cash</option>
+                        <option value="upi">UPI</option>
+                        <option value="card">Card</option>
+                        <option value="credit">Credit</option>
+
+                    </select>
+
+                </div>
+
+                <div
+                    id="upiSection"
+                    class="upi-section hidden"
+                >
+
+                    <h3>Scan to Pay</h3>
+
+                    <p>
+                        Customer can scan this QR code
+                        to make payment.
+                    </p>
+
+                    <div id="qrcode"></div>
+
+                    <p id="upiIdDisplay" class="upi-id"></p>
+
+                </div>
+
+            </section>
+
+        </div>
+
+        <!-- TOTAL -->
+
+        <section class="total-card">
+
+            <div>
+                <span>Subtotal</span>
+                <strong id="subtotal">₹0.00</strong>
+            </div>
+
+            <div>
+                <span>Total GST</span>
+                <strong id="totalGst">₹0.00</strong>
+            </div>
+
+            <div class="grand-total">
+                <span>Grand Total</span>
+                <strong id="grandTotal">₹0.00</strong>
+            </div>
+
+        </section>
+
+        <!-- ACTIONS -->
+
+        <div class="actions">
+
+            <button
+                class="save-btn"
+                onclick="saveBill()"
+            >
+                ✓ Save Bill
+            </button>
+
+            <button
+                class="print-btn"
+                onclick="printBill()"
+            >
+                🖨 Print Bill
+            </button>
+
+        </div>
+
+        <p id="message"></p>
+
+    </main>
+
+    <!-- PRINT BILL -->
+
+    <div id="printBill" class="print-bill">
+
+        <div class="invoice-header">
+
+            <h1 id="printShopName"></h1>
+
+            <p id="printShopAddress"></p>
+
+            <p id="printShopPhone"></p>
+
+            <p id="printShopGST"></p>
+
+            <hr>
+
+            <h2>TAX INVOICE</h2>
+
+        </div>
+
+        <div class="invoice-info">
+
+            <div>
+                <strong>Customer:</strong>
+                <span id="printCustomer"></span>
+            </div>
+
+            <div>
+                <strong>Phone:</strong>
+                <span id="printCustomerPhone"></span>
+            </div>
+
+            <div>
+                <strong>Bill Date:</strong>
+                <span id="printDate"></span>
+            </div>
+
+            <div>
+                <strong>Bill Time:</strong>
+                <span id="printTime"></span>
+            </div>
+
+        </div>
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th>Qty</th>
+                    <th>Price</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+
+            <tbody id="printItems"></tbody>
+
+        </table>
+
+        <div class="invoice-totals">
+
+            <p>
+                Subtotal:
+                <strong id="printSubtotal"></strong>
+            </p>
+
+            <p>
+                Discount:
+                <strong id="printDiscount"></strong>
+            </p>
+
+            <p>
+                CGST:
+                <strong id="printCgst"></strong>
+            </p>
+
+            <p>
+                SGST:
+                <strong id="printSgst"></strong>
+            </p>
+
+            <p>
+                IGST:
+                <strong id="printIgst"></strong>
+            </p>
+
+            <h2>
+                Total:
+                <strong id="printTotal"></strong>
+            </h2>
+
+            <p>
+                Payment:
+                <strong id="printPayment"></strong>
+            </p>
+
+        </div>
+
+        <div class="invoice-footer">
+            <p>Thank you for your business!</p>
+        </div>
+
+    </div>
+
+    <script src="config.js"></script>
+    <script src="billing.js"></script>
+
+</body>
+</html>
