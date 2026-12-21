@@ -47,7 +47,7 @@ const getEffectiveUser = ({
     auth,
     requestedShopId
 }) => {
-    const actorUserId = auth?._id || authenticatedUserId;
+    const actorUserId = auth?._id || auth?.userId || authenticatedUserId;
 
     if (!actorUserId) {
         throw new ServiceError(
@@ -805,20 +805,21 @@ const createTransaction = async ({
                 );
             }
 
+            
             // ======================================
             // UPDATE CUSTOMER TOTALS
             // ======================================
 
-            if (customer) {
-                await Customer.updateOne(
+                        if (transaction.customer) {
+                const customerUpdate = await Customer.updateOne(
                     {
-                        _id: customer._id,
-                        shop: shopId,
+                        _id: transaction.customer,
+                        shop: transaction.shop,
                         owner: ownerId
                     },
                     {
                         $inc: {
-                            totalPurchase: finalTotal,
+                            totalPurchase: transaction.total,
                             totalTransactions: 1
                         }
                     },
@@ -826,7 +827,13 @@ const createTransaction = async ({
                         session
                     }
                 );
+
+                if (customerUpdate.matchedCount === 0) {
+                    throw new ServiceError("Customer not found", 404);
+                }
             }
+            
+
 
             // ======================================
             // AUDIT LOG
@@ -870,56 +877,76 @@ const createTransaction = async ({
 // GET SHOP TRANSACTIONS
 // =====================================================
 
+
 const getShopTransactions = async ({
     userId: authenticatedUserId,
     auth,
     shopId: requestedShopId,
     query = {}
 }) => {
-    const {
-        actorUserId,
-        ownerId,
-        shopId
-    } = getEffectiveUser({
-        authenticatedUserId,
-        auth,
-        requestedShopId
-    });
+    const actorUserId = auth?._id || auth?.userId || authenticatedUserId;
 
-    await verifyShop({
-        shopId,
-        ownerId
-    });
+    const ownerId = auth?.role === "staff"
+        ? auth.ownerId
+        : actorUserId;
 
-    const filter = {
-        owner: ownerId,
-        shop: shopId
+    if (!ownerId || !isValidObjectId(ownerId)) {
+        throw new ServiceError("Invalid owner ID", 400);
+    }
+
+    let filter = {
+        owner: ownerId
     };
 
-    // Staff can only see their own bills.
     if (auth?.role === "staff") {
-        filter.createdBy = actorUserId;
-    }
+        // Staff can only access their assigned shop and own bills.
+        if (!isValidObjectId(auth.shopId)) {
+            throw new ServiceError("Invalid shop ID", 400);
+        }
 
-    // Owner can filter by a staff member.
-    if (auth?.role !== "staff") {
-        applyTransactionFilters({
-            filter,
-            query
-        });
-    } else {
-        // Do not allow staff to override createdBy.
-        const staffQuery = {
-            ...query
+        filter.shop = auth.shopId;
+        filter.createdBy = auth._id;
+
+    } else if (requestedShopId === "all") {
+
+        // Owner can see transactions from all their shops.
+        const shops = await Shop.find({
+            owner: ownerId
+        }).select("_id").lean();
+
+        if (shops.length === 0) {
+            return {
+                count: 0,
+                transactions: [],
+                total: 0,
+                page: 1,
+                pages: 0
+            };
+        }
+
+        filter.shop = {
+            $in: shops.map(shop => shop._id)
         };
 
-        delete staffQuery.createdBy;
+    } else {
 
-        applyTransactionFilters({
-            filter,
-            query: staffQuery
+        // Normal shop-specific transaction view.
+        if (!requestedShopId || !isValidObjectId(requestedShopId)) {
+            throw new ServiceError("Invalid shop ID", 400);
+        }
+
+        await verifyShop({
+            shopId: requestedShopId,
+            ownerId
         });
+
+        filter.shop = requestedShopId;
     }
+
+    applyTransactionFilters({
+        filter,
+        query
+    });
 
     const {
         page,
@@ -932,14 +959,9 @@ const getShopTransactions = async ({
 
     const [transactions, total] = await Promise.all([
         Transaction.find(filter)
-            .populate(
-                "customer",
-                "name phone email"
-            )
-            .populate(
-                "items.product",
-                "name price stock"
-            )
+            .populate("customer", "name phone email")
+            .populate("shop", "shopName shopAddress")
+            .populate("items.product", "name price stock")
             .sort({
                 billDate: -1,
                 _id: -1
@@ -965,6 +987,7 @@ const getShopTransactions = async ({
         pages: pagination.pages
     };
 };
+
 
 // =====================================================
 // VOID TRANSACTION
@@ -1108,56 +1131,50 @@ const voidTransaction = async ({
             // UPDATE CUSTOMER TOTALS
             // ======================================
 
+           
             if (transaction.customer) {
-                await Customer.updateOne(
+                const customerUpdate = await Customer.updateOne(
                     {
                         _id: transaction.customer,
                         shop: transaction.shop,
                         owner: userId
                     },
-                    [
-                        {
-                            $set: {
-                                totalPurchase: {
-                                    $max: [
-                                        0,
-                                        {
-                                            $subtract: [
-                                                {
-                                                    $ifNull: [
-                                                        "$totalPurchase",
-                                                        0
-                                                    ]
-                                                },
-                                                transaction.total
-                                            ]
-                                        }
-                                    ]
-                                },
-                                totalTransactions: {
-                                    $max: [
-                                        0,
-                                        {
-                                            $subtract: [
-                                                {
-                                                    $ifNull: [
-                                                        "$totalTransactions",
-                                                        0
-                                                    ]
-                                                },
-                                                1
-                                            ]
-                                        }
-                                    ]
-                                }
-                            }
+                    {
+                        $inc: {
+                            totalPurchase: -transaction.total,
+                            totalTransactions: -1
                         }
-                    ],
+                    },
                     {
                         session
                     }
                 );
+
+                if (customerUpdate.matchedCount === 0) {
+                    throw new ServiceError("Customer not found", 404);
+                }
+
+                const customer = await Customer.findOne({
+                    _id: transaction.customer,
+                    shop: transaction.shop,
+                    owner: userId
+                }).session(session);
+
+                if (customer) {
+                    customer.totalPurchase = Math.max(
+                        0,
+                        customer.totalPurchase || 0
+                    );
+
+                    customer.totalTransactions = Math.max(
+                        0,
+                        customer.totalTransactions || 0
+                    );
+
+                    await customer.save({ session });
+                }
             }
+
 
             // ======================================
             // AUDIT LOG
@@ -1193,6 +1210,205 @@ const voidTransaction = async ({
         await session.endSession();
     }
 };
+
+
+
+const getMonthlyTransactionReport = async ({
+    userId,
+    shopId,
+    year,
+    month
+}) => {
+    // ======================================
+    // VALIDATE INPUT
+    // ======================================
+
+    if (!shopId) {
+        throw new ServiceError("Shop ID is required", 400);
+    }
+
+    const reportYear = Number(year);
+    const reportMonth = Number(month);
+
+    if (
+        !Number.isInteger(reportYear) ||
+        reportYear < 2000 ||
+        reportYear > 2100
+    ) {
+        throw new ServiceError("Invalid year", 400);
+    }
+
+    if (
+        !Number.isInteger(reportMonth) ||
+        reportMonth < 1 ||
+        reportMonth > 12
+    ) {
+        throw new ServiceError("Month must be between 1 and 12", 400);
+    }
+
+    // ======================================
+    // IST MONTH BOUNDARIES
+    // ======================================
+
+    const istOffset = 330 * 60 * 1000;
+
+    const start = new Date(
+        Date.UTC(reportYear, reportMonth - 1, 1) - istOffset
+    );
+
+    const end = new Date(
+        Date.UTC(reportYear, reportMonth, 1) - istOffset
+    );
+
+    // ======================================
+    // GET OWNER'S SHOPS
+    // ======================================
+
+    let shops;
+
+    if (shopId === "all") {
+        shops = await Shop.find({
+            owner: userId
+        })
+            .select("_id shopName shopAddress")
+            .sort({ shopName: 1 })
+            .lean();
+
+    } else {
+        if (!isValidObjectId(shopId)) {
+            throw new ServiceError("Invalid shop ID", 400);
+        }
+
+        await verifyShop({
+            shopId,
+            ownerId: userId
+        });
+
+        const shop = await Shop.findOne({
+            _id: shopId,
+            owner: userId
+        })
+            .select("_id shopName shopAddress")
+            .lean();
+
+        shops = shop ? [shop] : [];
+    }
+
+    if (shops.length === 0) {
+        throw new ServiceError("No shops found", 404);
+    }
+
+    // ======================================
+    // HELPER: CALCULATE TOTALS
+    // ======================================
+
+    const sum = (items, field) =>
+        roundMoney(
+            items.reduce(
+                (total, item) =>
+                    total + Number(item[field] || 0),
+                0
+            )
+        );
+
+    // ======================================
+    // GENERATE REPORT FOR EACH SHOP
+    // ======================================
+
+    const shopReports = await Promise.all(
+        shops.map(async (shop) => {
+
+            const transactions = await Transaction.find({
+                owner: userId,
+                shop: shop._id,
+                billDate: {
+                    $gte: start,
+                    $lt: end
+                }
+            })
+                .populate("customer", "name phone email")
+                .populate("items.product", "name price")
+                .sort({
+                    billDate: 1,
+                    invoiceNumber: 1
+                })
+                .lean();
+
+            const activeTransactions = transactions.filter(
+                transaction => transaction.status === "active"
+            );
+
+            const voidedTransactions = transactions.filter(
+                transaction => transaction.status === "void"
+            );
+
+            return {
+                shop: {
+                    id: shop._id,
+                    shopName: shop.shopName,
+                    shopAddress: shop.shopAddress
+                },
+
+                summary: {
+                    active: {
+                        count: activeTransactions.length,
+                        totalSales: sum(activeTransactions, "total"),
+                        totalPaid: sum(activeTransactions, "amountPaid"),
+                        totalDue: sum(activeTransactions, "dueAmount")
+                    },
+
+                    voided: {
+                        count: voidedTransactions.length,
+                        totalAmount: sum(voidedTransactions, "total")
+                    }
+                },
+
+                transactions
+            };
+        })
+    );
+
+    // ======================================
+    // OVERALL SUMMARY
+    // ======================================
+
+    const allActive = shopReports.flatMap(
+        report => report.transactions.filter(
+            transaction => transaction.status === "active"
+        )
+    );
+
+    const allVoided = shopReports.flatMap(
+        report => report.transactions.filter(
+            transaction => transaction.status === "void"
+        )
+    );
+
+    return {
+        year: reportYear,
+        month: reportMonth,
+
+        shopCount: shopReports.length,
+
+        summary: {
+            active: {
+                count: allActive.length,
+                totalSales: sum(allActive, "total"),
+                totalPaid: sum(allActive, "amountPaid"),
+                totalDue: sum(allActive, "dueAmount")
+            },
+
+            voided: {
+                count: allVoided.length,
+                totalAmount: sum(allVoided, "total")
+            }
+        },
+
+        shops: shopReports
+    };
+};
+
+
 
 // =====================================================
 // EXPORT FILTER BUILDER
@@ -1245,5 +1461,6 @@ module.exports = {
     createTransaction,
     getShopTransactions,
     voidTransaction,
-    buildExportFilter
+    buildExportFilter,
+    getMonthlyTransactionReport
 };

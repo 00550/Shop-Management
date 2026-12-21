@@ -7,7 +7,8 @@ const {
     createTransaction,
     getShopTransactions,
     voidTransaction,
-    buildExportFilter
+    buildExportFilter,
+    getMonthlyTransactionReport
 } = require("../services/transactionService");
 
 // =====================================================
@@ -430,6 +431,31 @@ const exportTransactionsController = async (req, res, next) => {
     }
 };
 
+
+const monthlyTransactionReportController = async (req, res, next) => {
+    try {
+        const report = await getMonthlyTransactionReport({
+            userId: req.user._id,
+            shopId: req.query.shopId,
+            year: req.query.year,
+            month: req.query.month
+        });
+
+        return res.json({
+            message: "Monthly report generated successfully",
+            report
+        });
+
+    } catch (error) {
+        if (!error.statusCode) {
+            error.clientMessage = "Failed to generate monthly report";
+        }
+
+        return next(error);
+    }
+};
+
+
 // =====================================================
 // EXPORTS
 // =====================================================
@@ -439,4 +465,12 @@ module.exports = {
     getTransactionsController,
     voidTransactionController,
     exportTransactionsController
+};
+
+module.exports = {
+    createTransactionController,
+    getTransactionsController,
+    voidTransactionController,
+    exportTransactionsController,
+    monthlyTransactionReportController
 };

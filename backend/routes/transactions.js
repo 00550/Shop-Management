@@ -18,7 +18,8 @@ const {
     createTransactionController,
     getTransactionsController,
     voidTransactionController,
-    exportTransactionsController
+    exportTransactionsController,
+    monthlyTransactionReportController
 } = require("../controllers/transactionController");
 
 const router = express.Router();
@@ -34,6 +35,19 @@ router.get(
     protect,
     ownerOnly,
     exportTransactionsController
+);
+
+// =====================================================
+// MONTHLY TRANSACTION REPORT
+// GET /api/transactions/monthly-report
+// OWNER ONLY
+// =====================================================
+
+router.get(
+    "/monthly-report",
+    protect,
+    ownerOnly,
+    monthlyTransactionReportController
 );
 
 // =====================================================
