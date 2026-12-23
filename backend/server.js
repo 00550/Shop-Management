@@ -29,7 +29,7 @@ const auditRoutes = require("./routes/audit.routes");
 
 const app = express();
 
-// Application runs behind a proxy.
+// Render runs behind a reverse proxy.
 app.set("trust proxy", 1);
 
 // =====================================================
@@ -46,19 +46,21 @@ const allowedOrigins = (
     process.env.ALLOWED_ORIGINS || ""
 )
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
 
 app.use(
     cors({
         origin: (origin, callback) => {
 
-            // Allow Postman and curl requests.
+            // Allow server-to-server requests, Postman and curl.
             if (!origin) {
                 return callback(null, true);
             }
 
-            if (allowedOrigins.includes(origin)) {
+            const normalizedOrigin = origin.replace(/\/$/, "");
+
+            if (allowedOrigins.includes(normalizedOrigin)) {
                 return callback(null, true);
             }
 
@@ -90,15 +92,16 @@ app.use("/api", apiLimiter);
 // BODY PARSING
 // =====================================================
 
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 
 // =====================================================
-// BASIC ROUTES
+// HEALTH CHECK
 // =====================================================
 
 app.get("/health", (req, res) => {
-    res.json({
-        status: "ok"
+    res.status(200).json({
+        status: "ok",
+        message: "Billing Desk API is healthy"
     });
 });
 
@@ -113,23 +116,12 @@ app.get("/", (req, res) => {
 // =====================================================
 
 app.use("/api/auth", authRoutes);
-
 app.use("/api/user", userRoutes);
-
 app.use("/api/shop", shopRoutes);
-
 app.use("/api/staff", staffRoutes);
-
-// Product routes
 app.use("/api/products", productRoutes);
-
-// Transaction routes
 app.use("/api/transactions", transactionRoutes);
-
-// Customer routes
 app.use("/api/customers", customerRoutes);
-
-// Audit routes
 app.use("/api/audit", auditRoutes);
 
 // =====================================================
@@ -152,17 +144,24 @@ app.use(errorHandler);
 // SERVER STARTUP
 // =====================================================
 
-connectDB()
-    .then(() => {
-        app.listen(env.PORT, () => {
-            console.log(
-                `Server running on port ${env.PORT}`
-            );
+const PORT = process.env.PORT || env.PORT || 5000;
+
+async function startServer() {
+    try {
+        await connectDB();
+
+        app.listen(PORT, "0.0.0.0", () => {
+            console.log(`Billing Desk running on port ${PORT}`);
         });
-    })
-    .catch((error) => {
+
+    } catch (error) {
         console.error("Database connection failed:", error);
         process.exit(1);
-    });
+    }
+}
+
+if (require.main === module) {
+    startServer();
+}
 
 module.exports = app;
