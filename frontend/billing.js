@@ -413,6 +413,12 @@ paymentMethod.addEventListener(
     updateQRCode
 );
 
+// Amount Paid is only needed for credit bills
+paymentMethod.addEventListener("change", () => {
+    document.getElementById("amountPaidGroup").style.display =
+        paymentMethod.value === "credit" ? "" : "none";
+});
+
 
 function updateQRCode() {
 
@@ -545,7 +551,11 @@ async function saveBill() {
         taxType:
             gstType.value === "local" ? "intra" : "inter",
         paymentMethod: paymentMethod.value,
-        amountPaid: calculation.grandTotal
+        // The server treats other payment methods as fully paid
+        amountPaid:
+            paymentMethod.value === "credit"
+                ? Number(document.getElementById("amountPaid").value) || 0
+                : undefined
     };
 
     try {

@@ -88,11 +88,15 @@ const loginController = async (
             token,
 
             user: {
-                id: user._id,
+                id: user.id,
                 name: user.name,
+                username: user.username,
                 email: user.email,
                 phone: user.phone,
-                role: user.role
+                role: user.role,
+                ownerId: user.ownerId,
+                shopId: user.shopId,
+                status: user.status
             }
         });
     } catch (error) {

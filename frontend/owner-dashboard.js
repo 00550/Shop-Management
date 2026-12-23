@@ -1,3 +1,4 @@
+
 // ========================================
 // OWNER DASHBOARD AUTH
 // ========================================
@@ -5,31 +6,45 @@
 const token = localStorage.getItem("token");
 const userData = localStorage.getItem("user");
 
-console.log("================================");
-console.log("OWNER DASHBOARD LOADED");
-console.log("TOKEN:", token);
-console.log("USER:", userData);
-console.log("================================");
-
-
-// ========================================
-// CHECK LOGIN
-// ========================================
-
 if (!token) {
-
-    console.error(
-        "NO TOKEN FOUND - REDIRECTING TO LOGIN"
-    );
-
     window.location.replace("login.html");
-
 } else {
+    initializeDashboard();
+}
 
-    console.log(
-        "TOKEN FOUND - USER IS AUTHENTICATED"
-    );
 
+// ========================================
+// INITIALIZE DASHBOARD
+// ========================================
+
+function initializeDashboard() {
+
+    if (!userData) {
+        console.error("User data not found");
+        window.location.replace("login.html");
+        return;
+    }
+
+    try {
+
+        const user = JSON.parse(userData);
+
+        // Check owner role
+        if (user.role !== "owner") {
+            alert("Access denied. Owner account required.");
+            window.location.replace("login.html");
+            return;
+        }
+
+        displayOwnerInfo(user);
+
+    } catch (error) {
+
+        console.error("Invalid user data:", error);
+        localStorage.removeItem("user");
+        window.location.replace("login.html");
+
+    }
 }
 
 
@@ -37,42 +52,28 @@ if (!token) {
 // DISPLAY OWNER INFORMATION
 // ========================================
 
-if (userData) {
+function displayOwnerInfo(user) {
 
-    try {
+    const ownerInfo = document.getElementById("ownerInfo");
 
-        const user = JSON.parse(userData);
+    if (ownerInfo) {
 
-        const ownerInfo =
-            document.getElementById("ownerInfo");
+        ownerInfo.innerHTML = `
+            <p>
+                <strong>Owner:</strong>
+                ${user.name || "-"}
+            </p>
 
-        if (ownerInfo) {
+            <p>
+                <strong>Email:</strong>
+                ${user.email || "-"}
+            </p>
 
-            ownerInfo.innerHTML = `
-                <p>
-                    <strong>Owner:</strong>
-                    ${user.name || "-"}
-                </p>
-
-                <p>
-                    <strong>Email:</strong>
-                    ${user.email || "-"}
-                </p>
-
-                <p>
-                    <strong>Role:</strong>
-                    ${user.role || "-"}
-                </p>
-            `;
-
-        }
-
-    } catch (error) {
-
-        console.error(
-            "Invalid user data:",
-            error
-        );
+            <p>
+                <strong>Role:</strong>
+                ${user.role || "-"}
+            </p>
+        `;
 
     }
 
@@ -84,26 +85,21 @@ if (userData) {
 // ========================================
 
 function addShop() {
-
-    window.location.href =
-        "add-shop.html";
-
+    window.location.href = "add-shop.html";
 }
-
 
 function viewShops() {
-
-    window.location.href =
-        "shops.html";
-
+    window.location.href = "shops.html";
 }
 
-
+// All shops' transactions
 function viewTransactions() {
+    window.location.href = "owner-transactions.html";
+}
 
-    window.location.href =
-        "transactions.html";
-
+// Monthly report
+function viewMonthlyReport() {
+    window.location.href = "monthly-report.html";
 }
 
 
@@ -113,18 +109,10 @@ function viewTransactions() {
 
 function logout() {
 
-    console.log("Logging out...");
-
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("selectedShopId");
 
-    console.log(
-        "TOKEN AFTER LOGOUT:",
-        localStorage.getItem("token")
-    );
-
-    window.location.replace(
-        "login.html"
-    );
+    window.location.replace("login.html");
 
 }

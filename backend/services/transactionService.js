@@ -899,13 +899,12 @@ const getShopTransactions = async ({
     };
 
     if (auth?.role === "staff") {
-        // Staff can only access their assigned shop and own bills.
+        // Staff see every bill of their assigned shop, and no other shop.
         if (!isValidObjectId(auth.shopId)) {
             throw new ServiceError("Invalid shop ID", 400);
         }
 
         filter.shop = auth.shopId;
-        filter.createdBy = auth._id;
 
     } else if (requestedShopId === "all") {
 
@@ -920,7 +919,8 @@ const getShopTransactions = async ({
                 transactions: [],
                 total: 0,
                 page: 1,
-                pages: 0
+                pages: 0,
+                summary: { activeCount: 0, voidCount: 0, totalSales: 0 }
             };
         }
 
@@ -957,7 +957,10 @@ const getShopTransactions = async ({
         limit: query.limit || 100
     });
 
-    const [transactions, total] = await Promise.all([
+    // aggregate() does not convert string IDs, so cast a copy of the filter
+    const match = Transaction.find().cast(Transaction, { ...filter });
+
+    const [transactions, total, totals] = await Promise.all([
         Transaction.find(filter)
             .populate("customer", "name phone email")
             .populate("shop", "shopName shopAddress")
@@ -969,8 +972,28 @@ const getShopTransactions = async ({
             .skip(skip)
             .limit(limit),
 
-        Transaction.countDocuments(filter)
+        Transaction.countDocuments(filter),
+
+        Transaction.aggregate([
+            { $match: match },
+            {
+                $group: {
+                    _id: "$status",
+                    count: { $sum: 1 },
+                    amount: { $sum: "$total" }
+                }
+            }
+        ])
     ]);
+
+    const active = totals.find((row) => row._id === "active");
+    const voided = totals.find((row) => row._id === "void");
+
+    const summary = {
+        activeCount: active?.count || 0,
+        voidCount: voided?.count || 0,
+        totalSales: roundMoney(active?.amount || 0)
+    };
 
     const pagination = buildPage(
         transactions,
@@ -984,7 +1007,8 @@ const getShopTransactions = async ({
         transactions: pagination.items,
         total: pagination.total,
         page: pagination.page,
-        pages: pagination.pages
+        pages: pagination.pages,
+        summary
     };
 };
 

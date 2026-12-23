@@ -1,8 +1,8 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
 
     <meta
@@ -11,8 +11,8 @@
     >
 
     <title>Billing Desk - Owner Dashboard</title>
-    <link rel="stylesheet" href="owner-dashboard.css">
 
+    <link rel="stylesheet" href="owner-dashboard.css">
 </head>
 
 <body>
@@ -21,10 +21,12 @@
 
     <h2>Owner Dashboard</h2>
 
+    <!-- OWNER INFORMATION -->
     <div id="ownerInfo"></div>
 
     <hr>
 
+    <!-- BUSINESS OVERVIEW -->
     <h3>Business Overview</h3>
 
     <p>Total Sales: ₹<span id="totalSales">0</span></p>
@@ -37,6 +39,7 @@
 
     <hr>
 
+    <!-- SHOP MANAGEMENT -->
     <h3>Shop Management</h3>
 
     <button onclick="addShop()">
@@ -49,20 +52,25 @@
 
     <hr>
 
-    <h3>Transactions</h3>
+    <!-- TRANSACTIONS -->
+    <h3>Transaction Management</h3>
 
     <button onclick="viewTransactions()">
-        View All Transactions
+        View All Shop Transactions
+    </button>
+
+    <button onclick="viewMonthlyReport()">
+        Monthly Transaction Report
     </button>
 
     <hr>
 
-    <button onclick="logout()">
+    <!-- LOGOUT -->
+    <button onclick="logout()" class="logout-btn">
         Logout
     </button>
 
     <script src="owner-dashboard.js"></script>
 
 </body>
-
 </html>

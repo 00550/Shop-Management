@@ -1,3 +1,4 @@
+
 /* =========================
    GENERAL
 ========================= */
@@ -18,7 +19,7 @@ body {
 
 
 /* =========================
-   MAIN HEADINGS
+   HEADINGS
 ========================= */
 
 h1 {
@@ -77,22 +78,10 @@ hr {
    BUSINESS OVERVIEW
 ========================= */
 
-body > p,
-#totalSales,
-#todaySales,
-#monthlySales,
-#totalBills {
-    font-size: 17px;
-}
-
 p {
     margin: 12px 0;
+    font-size: 17px;
 }
-
-
-/* =========================
-   OVERVIEW CARDS
-========================= */
 
 #totalSales,
 #todaySales,
@@ -134,11 +123,11 @@ button:active {
    LOGOUT BUTTON
 ========================= */
 
-button:last-child {
+.logout-btn {
     background: #dc2626;
 }
 
-button:last-child:hover {
+.logout-btn:hover {
     background: #b91c1c;
 }
 
@@ -169,4 +158,5 @@ button:last-child:hover {
         width: 100%;
         margin: 6px 0;
     }
+
 }

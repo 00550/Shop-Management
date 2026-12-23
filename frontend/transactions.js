@@ -27,6 +27,36 @@ if (!shopId) {
 
 
 // ========================================
+// HELPERS AND PAGE STATE
+// ========================================
+
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
+
+let currentPage = 1;
+
+const prevPage = document.getElementById("prevPage");
+const nextPage = document.getElementById("nextPage");
+
+prevPage.addEventListener("click", () => {
+    currentPage -= 1;
+    loadTransactions();
+});
+
+nextPage.addEventListener("click", () => {
+    currentPage += 1;
+    loadTransactions();
+});
+
+
+// ========================================
 // LOAD SHOP
 // ========================================
 
@@ -98,10 +128,13 @@ async function loadTransactions() {
         );
 
 
+    prevPage.disabled = true;
+    nextPage.disabled = true;
+
     try {
 
         const response = await fetch(
-            `${window.APP_CONFIG.API_BASE_URL}/api/transactions?shopId=${shopId}`,
+            `${window.APP_CONFIG.API_BASE_URL}/api/transactions?shopId=${encodeURIComponent(shopId)}&limit=50&page=${currentPage}`,
             {
                 method: "GET",
 
@@ -125,6 +158,13 @@ async function loadTransactions() {
             return;
 
         }
+
+
+        document.getElementById("pageInfo").textContent =
+            `Page ${data.page} of ${Math.max(data.pages, 1)}`;
+
+        prevPage.disabled = data.page <= 1;
+        nextPage.disabled = data.page >= data.pages;
 
 
         if (
@@ -152,7 +192,7 @@ async function loadTransactions() {
 
 
         data.transactions.forEach(
-            (transaction, index) => {
+            (transaction) => {
 
                 const bill =
                     document.createElement("div");
@@ -162,8 +202,12 @@ async function loadTransactions() {
 
                 const date =
                     new Date(
-                        transaction.createdAt
-                    ).toLocaleString();
+                        transaction.billDate || transaction.createdAt
+                    ).toLocaleString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                        dateStyle: "medium",
+                        timeStyle: "short"
+                    });
 
 
                 let itemsHTML = "";
@@ -174,7 +218,7 @@ async function loadTransactions() {
 
                         itemsHTML += `
                             <li>
-                                ${item.productName}
+                                ${escapeHtml(item.productName)}
                                 -
                                 ${item.quantity}
                                 × ₹${item.price}
@@ -190,8 +234,13 @@ async function loadTransactions() {
                 bill.innerHTML = `
 
                     <h3>
-                        Bill #${index + 1}
+                        ${escapeHtml(transaction.invoiceNumber)}
                     </h3>
+
+                    <p>
+                        <strong>Status:</strong>
+                        ${transaction.status === "void" ? "VOID" : "Active"}
+                    </p>
 
                     <p>
                         <strong>Date:</strong>
@@ -200,17 +249,17 @@ async function loadTransactions() {
 
                     <p>
                         <strong>Customer:</strong>
-                        ${transaction.customerName || "Walk-in Customer"}
+                        ${escapeHtml(transaction.customerName || "Walk-in Customer")}
                     </p>
 
                     <p>
                         <strong>Phone:</strong>
-                        ${transaction.customerPhone || "Not provided"}
+                        ${escapeHtml(transaction.customerPhone || "Not provided")}
                     </p>
 
                     <p>
                         <strong>Payment:</strong>
-                        ${transaction.paymentMethod}
+                        ${escapeHtml(transaction.paymentMethod)}
                     </p>
 
                     <h4>Items</h4>
@@ -228,9 +277,7 @@ async function loadTransactions() {
 
                     <p>
                         <strong>Discount:</strong>
-                        ₹${Number(
-                            transaction.discount || 0
-                        ).toFixed(2)}
+                        ${Number(transaction.discount || 0)}%
                     </p>
 
                     <p>
@@ -245,6 +292,16 @@ async function loadTransactions() {
                         ₹${Number(
                             transaction.total
                         ).toFixed(2)}
+                    </p>
+
+                    <p>
+                        <strong>Paid:</strong>
+                        ₹${Number(transaction.amountPaid || 0).toFixed(2)}
+                    </p>
+
+                    <p>
+                        <strong>Due:</strong>
+                        ₹${Number(transaction.dueAmount || 0).toFixed(2)}
                     </p>
 
                 `;
